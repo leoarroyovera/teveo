@@ -11,6 +11,7 @@ PLAYLISTS = [
     "https://raw.githubusercontent.com/iptv-org/iptv/refs/heads/master/streams/cl.m3u",
 ]
 EXTRA = "https://iptv-org.github.io/iptv/countries/cl.m3u"
+GIST = "https://gist.githubusercontent.com/Eghost1/cdae6249795e033e7d14c49d41590b26/raw/canales.m3u"
 BACKUP = "https://raw.githubusercontent.com/leoarroyovera/CMF/refs/heads/main/RadiosTV.m3u"
 API = "https://iptv-org.github.io/api/"
 ORIGIN = "https://leoarroyovera.github.io"
@@ -37,6 +38,13 @@ def read_playlist(urls):
 
 def stream_urls(text):
     return [line.strip() for line in text.splitlines() if re.match(r"\s*https?://", line)]
+
+
+def official_urls(text):
+    """De una lista de terceros, solo las URL de los dominios que la app acepta (js/playlist.js)."""
+    source = (OUT.parent / "js" / "playlist.js").read_text(encoding="utf-8")
+    hosts = set(re.findall(r"'([^']+)'", source.split("OFFICIAL_HOSTS = [")[1].split("]")[0]))
+    return [url for url in stream_urls(text) if urllib.parse.urlsplit(url).hostname in hosts]
 
 
 def channel_ids(text):
@@ -107,7 +115,8 @@ def main():
     backup_list = read_playlist([BACKUP])
 
     meta = build_meta(channel_ids(main_list))
-    urls = sorted(set(stream_urls(main_list) + stream_urls(backup_list)))
+    gist_urls = official_urls(read_playlist([GIST]))
+    urls = sorted(set(stream_urls(main_list) + stream_urls(backup_list) + gist_urls))
     with concurrent.futures.ThreadPoolExecutor(max_workers=24) as pool:
         status = dict(zip(urls, pool.map(check, urls)))
 

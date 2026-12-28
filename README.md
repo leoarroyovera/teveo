@@ -26,6 +26,9 @@ Las vistas y favoritos se guardan en el navegador de cada equipo.
 
 La lista es [`cl.m3u` de iptv-org](https://github.com/iptv-org/iptv), por jsDelivr y, si falla, por GitHub.
 Se le suma la [lista por país](https://iptv-org.github.io/iptv/countries/cl.m3u), que aporta más canales, logos y categorías.
+También se suma la [lista de Eghost1](https://gist.github.com/Eghost1/cdae6249795e033e7d14c49d41590b26), pero solo sus
+señales alojadas por los propios canales (ver `OFFICIAL_HOSTS` en `js/playlist.js`). TVN se ve con su reproductor
+oficial incrustado, que se recarga al activar o quitar el audio.
 Como último respaldo se usa [`RadiosTV.m3u`](https://github.com/leoarroyovera/CMF).
 TeVeo no aloja ninguna señal: cada canal se reproduce desde su emisor.
 

@@ -1,10 +1,31 @@
 // Descarga y normaliza las listas M3U. Sin dependencias del DOM.
 
+// De las listas de terceros solo se toman señales alojadas por los propios canales: traen además
+// retransmisiones de TV de pago y direcciones con cuentas ajenas, que no se publican.
+export const OFFICIAL_HOSTS = [
+  'rudo.video', 'vmf.edge-online.chv.cl', 'fast-channels.atresmedia.com', 'ztnr.rtve.es',
+  'rtvelivestream.akamaized.net', 'static.france24.com', 'multimedia.eitb.eus', 'streaming-live.rtp.pt',
+  'directes-tv-int.ccma.cat', 'news.files.bbci.co.uk', 'live-hls-web-aje.akamaized.net', 'ntv1.akamaized.net',
+  'tagesschau.akamaized.net', 'mcdn.daserste.de', 'dwamdstream104.akamaized.net', 'congresodirecto.akamaized.net',
+  'ott.tv5monde.com', 'www.bloomberg.com',
+];
+
+// Canales cuyo reproductor oficial va antes que las demás fuentes, porque las otras no funcionan.
+const PREFER_EMBED = ['tvn'];
+
 export const SOURCES = [
   { name: 'jsDelivr', url: 'https://cdn.jsdelivr.net/gh/iptv-org/iptv@refs/heads/master/streams/cl.m3u' },
   { name: 'GitHub', url: 'https://raw.githubusercontent.com/iptv-org/iptv/refs/heads/master/streams/cl.m3u' },
   // Se suma a la principal: agrega canales, logos y categorías.
   { name: 'iptv-org Chile', url: 'https://iptv-org.github.io/iptv/countries/cl.m3u', extra: true },
+  {
+    name: 'Eghost1',
+    url: 'https://gist.githubusercontent.com/Eghost1/cdae6249795e033e7d14c49d41590b26/raw/canales.m3u',
+    extra: true,
+    optional: true, // por sí sola no evita pasar al respaldo
+    mergeByName: true, // no trae tvg-id
+    hosts: OFFICIAL_HOSTS,
+  },
   { name: 'RadiosTV', url: 'https://raw.githubusercontent.com/leoarroyovera/CMF/refs/heads/main/RadiosTV.m3u', backup: true },
 ];
 
@@ -29,6 +50,15 @@ export function slug(text) {
     .replace(/^-|-$/g, '');
 }
 
+/** Reproductor web de un canal: se muestra incrustado, no es un stream. */
+export const isEmbed = (url) => /^https:\/\/rudo\.video\/live\//i.test(url);
+
+/** Repara textos con la codificación duplicada ("EspaÃ±a" → "España"). */
+function fixEncoding(text) {
+  if (!/Ã[\u0080-\u00bf]/.test(text) || /[^\u0000-\u00ff]/.test(text)) return text;
+  return new TextDecoder().decode(Uint8Array.from(text, (c) => c.charCodeAt(0)));
+}
+
 export function parseM3U(text) {
   const entries = [];
   let pending = null;
@@ -45,7 +75,7 @@ export function parseM3U(text) {
     } else if (line && !line.startsWith('#')) {
       if (pending && /^https?:\/\//i.test(line)) {
         const { attrs, title } = pending;
-        const name = title
+        const name = fixEncoding(title)
           .replace(/\s*\[[^\]]*\]/g, '')
           .replace(/\s*\(\d{3,4}[pi]\)/gi, '')
           .replace(/\s*\(Chile\)/gi, '') // la lista por país lo agrega a canales que ya están sin él
@@ -54,7 +84,7 @@ export function parseM3U(text) {
           tvgId: attrs['tvg-id'] || '',
           name,
           url: line,
-          group: (attrs['group-title'] || '').trim(),
+          group: fixEncoding((attrs['group-title'] || '').trim()),
           logo: attrs['tvg-logo'] || '',
         });
       }
@@ -86,6 +116,7 @@ function iptvCategory(group) {
 export function buildChannels(entries, meta = {}, status = {}) {
   const byId = new Map();
   const byUrl = new Map();
+  const byName = new Map();
   for (const entry of entries) {
     const nameKey = slug(entry.name);
     const fromIptv = iptvCategory(entry.group);
@@ -93,8 +124,9 @@ export function buildChannels(entries, meta = {}, status = {}) {
     const groupKey = fromIptv === null ? slug(entry.group) : '';
     let id = entry.tvgId || `n:${nameKey}`;
     // Una misma URL es el mismo canal, aunque otra lista lo nombre distinto.
-    let channel = byUrl.get(entry.url) || byId.get(id);
-    if (!byUrl.has(entry.url) && channel && (channel.nameKey !== nameKey || channel.groupKey !== groupKey)) {
+    const named = entry.mergeByName ? byName.get(nameKey) : undefined;
+    let channel = byUrl.get(entry.url) || named || byId.get(id);
+    if (!byUrl.has(entry.url) && !named && channel && (channel.nameKey !== nameKey || channel.groupKey !== groupKey)) {
       id = `${id}#${groupKey ? `${groupKey}-` : ''}${nameKey}`;
       channel = byId.get(id);
     }
@@ -111,17 +143,21 @@ export function buildChannels(entries, meta = {}, status = {}) {
         sources: [],
       };
       byId.set(id, channel);
+      if (!byName.has(nameKey)) byName.set(nameKey, channel);
     }
     if (fromIptv && channel.category === NO_CATEGORY) channel.category = fromIptv;
     channel.logo ||= entry.logo;
     if (!byUrl.has(entry.url)) {
       byUrl.set(entry.url, channel);
-      channel.sources.push({ url: entry.url, status: status[entry.url] || 'unknown' });
+      channel.sources.push({ url: entry.url, status: status[entry.url] || 'unknown', embed: isEmbed(entry.url) });
     }
   }
   const channels = [...byId.values()];
   for (const channel of channels) {
-    channel.sources.sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status]);
+    // Un reproductor incrustado no permite silenciar al instante: va después de los streams que sirven.
+    const embedRank = PREFER_EMBED.includes(channel.nameKey) ? -1 : 0.5;
+    const rank = (s) => (s.embed && s.status !== 'down' ? embedRank : STATUS_RANK[s.status]);
+    channel.sources.sort((a, b) => rank(a) - rank(b));
     channel.down = channel.sources.every((s) => s.status === 'down' || s.status === 'cors');
   }
   return channels;
@@ -164,7 +200,9 @@ export async function loadPlaylist(fetchFn = fetch, sources = SOURCES, timeoutMs
     try {
       const response = await fetchFn(source.url, { signal: AbortSignal.timeout(timeoutMs) });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const entries = parseM3U(await response.text());
+      let entries = parseM3U(await response.text());
+      if (source.hosts) entries = entries.filter((e) => source.hosts.includes(new URL(e.url).hostname));
+      if (source.mergeByName) entries = entries.map((e) => ({ ...e, mergeByName: true }));
       if (!entries.length) throw new Error('lista vacía');
       return { entries, source };
     } catch (error) {
@@ -185,7 +223,7 @@ export async function loadPlaylist(fetchFn = fetch, sources = SOURCES, timeoutMs
     ...sources.filter((s) => s.extra).map(read),
   ]);
   const found = [main, ...extras].filter(Boolean);
-  if (found.length) return { entries: found.flatMap((r) => r.entries), source: found[0].source };
+  if (found.some((r) => !r.source.optional)) return { entries: found.flatMap((r) => r.entries), source: found[0].source };
   const backup = await firstOf(sources.filter((s) => s.backup));
   if (backup) return backup;
   throw new Error(errors.join(' · '));

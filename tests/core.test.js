@@ -97,6 +97,26 @@ https://d.example/n.m3u8
   assert.equal(channels[2].category, 'Sin categoría');
 });
 
+test('lista de terceros: solo dominios oficiales, unida por nombre', async () => {
+  const gist = `#EXTM3U
+#EXTINF:-1 group-title="Chile",TVN
+https://rudo.video/live/tvn
+#EXTINF:-1 group-title="EspaÃ±a",TVE La 1
+https://rtvelivestream.akamaized.net/la1.m3u8
+#EXTINF:-1 group-title="Sports",Pago
+http://fortv.cc:8080/live/u/c/1.m3u8
+`;
+  const tvn = `#EXTM3U
+#EXTINF:-1 tvg-id="TVN.cl@SD",TVN
+https://a.example/tvn.m3u8
+`;
+  const { entries } = await loadPlaylist(async (url) => answer(url === byName('Eghost1') ? gist : tvn));
+  const channels = buildChannels(entries, {}, { 'https://a.example/tvn.m3u8': 'ok' });
+  assert.deepEqual(channels.map((c) => c.name), ['TVN', 'TVE La 1']);
+  assert.deepEqual(channels[0].sources.map((s) => s.embed), [true, false]);
+  assert.equal(channels[1].category, 'España');
+});
+
 test('mosaico: recuadros iguales, 16:9, dentro del área y sin solaparse', () => {
   for (const [width, height] of [[1920, 1030], [390, 780], [1000, 1000]]) {
     for (let n = 1; n <= 16; n++) {

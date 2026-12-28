@@ -69,6 +69,10 @@ export class Tile {
   load() {
     this.stop();
     const source = this.channel.sources[this.sourceIndex];
+    if (source.embed) {
+      this.loadEmbed(source.url);
+      return;
+    }
     const url = playableUrl(source.url);
     const total = this.channel.sources.length;
     this.setState('cargando', total > 1 ? `Conectando… fuente ${this.sourceIndex + 1} de ${total}` : 'Conectando…');
@@ -94,7 +98,23 @@ export class Tile {
     this.play();
   }
 
+  /** Reproductor web del canal. Para cambiar el audio hay que volver a cargarlo. */
+  loadEmbed(url) {
+    this.setState('cargando', 'Abriendo el reproductor del canal…');
+    this.watchdog = setTimeout(() => this.fail(), START_TIMEOUT_MS);
+    this.frame = el('iframe', {
+      src: `${url}?volume=${this.audio ? 1 : 0}`,
+      title: this.channel.name,
+      allow: 'autoplay; encrypted-media',
+      referrerpolicy: 'strict-origin-when-cross-origin',
+      tabindex: '-1',
+    });
+    this.frame.addEventListener('load', () => this.setState('en-vivo'));
+    this.el.prepend(this.frame);
+  }
+
   play() {
+    if (this.frame) return;
     this.video.play().catch((error) => {
       // El navegador puede impedir que un canal con sonido parta solo.
       if (error.name === 'NotAllowedError' && !this.video.muted) {
@@ -124,6 +144,9 @@ export class Tile {
     clearTimeout(this.watchdog);
     this.hls?.destroy();
     this.hls = null;
+    this.frame?.remove();
+    this.frame = null;
+    this.el?.classList.remove('solo-audio');
     this.video.removeAttribute('src');
     this.video.load();
   }
@@ -134,7 +157,8 @@ export class Tile {
     this.video.muted = !on;
     this.el.classList.toggle('al-aire', on);
     this.speaker.replaceChildren(icon(on ? 'sound' : 'muted'));
-    if (on) this.play();
+    if (this.frame) this.load();
+    else if (on) this.play();
   }
 
   setFavorite(on) {
