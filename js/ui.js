@@ -31,6 +31,7 @@ export function createPicker(dialog, { channels, favorites, toggleFavorite }) {
   const list = dialog.querySelector('[data-list]');
   const count = dialog.querySelector('[data-count]');
   const confirm = dialog.querySelector('[data-confirm]');
+  const toggleDown = dialog.querySelector('[data-toggle-down] input');
   let selected = [];
   let options = null;
 
@@ -92,11 +93,14 @@ export function createPicker(dialog, { channels, favorites, toggleFavorite }) {
 
   function filter() {
     const term = slug(search.value);
+    const showDown = toggleDown.checked;
     let visible = 0;
     list.querySelectorAll('section').forEach((section, i) => {
       let inSection = 0;
       for (const node of section.querySelectorAll('.canal')) {
-        node.hidden = !node.dataset.buscar.includes(term);
+        const matchesTerm = node.dataset.buscar.includes(term);
+        const isDown = node.classList.contains('caido');
+        node.hidden = !matchesTerm || (isDown && !showDown);
         if (!node.hidden) inSection += 1;
       }
       section.hidden = !inSection;
@@ -107,6 +111,7 @@ export function createPicker(dialog, { channels, favorites, toggleFavorite }) {
   }
 
   search.addEventListener('input', filter);
+  toggleDown.addEventListener('change', filter);
   // Enter en el buscador no debe guardar ni cerrar el selector.
   search.addEventListener('keydown', (event) => { if (event.key === 'Enter') event.preventDefault(); });
   dialog.querySelector('[data-clear]').addEventListener('click', () => { selected = []; refresh(); });

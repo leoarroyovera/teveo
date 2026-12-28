@@ -258,6 +258,18 @@ dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align
 .selector footer [data-count] { margin-right: auto; color: var(--tenue); }
 .selector footer [data-count].alerta { color: var(--ambar); }
 
+.toggle-caidos {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  font-size: 13px;
+  color: var(--tenue);
+  cursor: pointer;
+  user-select: none;
+}
+.toggle-caidos input { accent-color: var(--ambar); width: 16px; height: 16px; cursor: pointer; }
+
 .bandeja {
   display: flex;
   flex-wrap: wrap;
