@@ -15,7 +15,7 @@ export class Tile {
 
     this.video = el('video', { playsinline: true, autoplay: true, preload: 'auto' });
     this.video.muted = true;
-    this.video.addEventListener('playing', () => this.setState('en-vivo'));
+    this.video.addEventListener('playing', () => { this.channel.down = false; this.setState('en-vivo'); });
     this.video.addEventListener('waiting', () => this.el.classList.add('esperando'));
     this.video.addEventListener('loadedmetadata', () => {
       this.el.classList.toggle('solo-audio', !this.video.videoWidth);
@@ -119,7 +119,7 @@ export class Tile {
       referrerpolicy: 'no-referrer',
       tabindex: '-1',
     });
-    this.frame.addEventListener('load', () => this.setState('en-vivo'));
+    this.frame.addEventListener('load', () => { this.channel.down = false; this.setState('en-vivo'); });
     this.el.prepend(this.frame);
   }
 
