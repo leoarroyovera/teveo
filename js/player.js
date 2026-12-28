@@ -7,7 +7,7 @@ const playableUrl = (url) => (location.protocol === 'https:' ? url.replace(/^htt
 const isHls = (url) => /\.m3u8(\?|#|$)/i.test(url);
 
 export class Tile {
-  constructor(channel, { onToggle, onRemove, onFavorite, onDead }) {
+  constructor(channel, { onToggle, onRemove, onFavorite, onDead, onFeatured }) {
     this.onDead = onDead;
     this.channel = channel;
     this.sourceIndex = 0;
@@ -47,8 +47,16 @@ export class Tile {
 
     this.el = el('div', { class: 'tile', tabindex: '0', role: 'group', 'aria-label': channel.name, 'data-id': channel.id },
       this.video, plate, label, actions);
+    let clickTimer = 0;
     this.el.addEventListener('click', (event) => {
-      if (!event.target.closest('button')) onToggle(this);
+      if (event.target.closest('button')) return;
+      clearTimeout(clickTimer);
+      clickTimer = setTimeout(() => onToggle(this), 250);
+    });
+    this.el.addEventListener('dblclick', (event) => {
+      if (event.target.closest('button')) return;
+      clearTimeout(clickTimer);
+      onFeatured(this);
     });
     this.el.addEventListener('keydown', (event) => {
       if (event.target === this.el && (event.key === 'Enter' || event.key === ' ')) {

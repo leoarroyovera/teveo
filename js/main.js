@@ -57,7 +57,7 @@ function render() {
   }
   for (const channel of screen) {
     if (!tiles.has(channel.id)) {
-      const tile = new Tile(channel, { onToggle: toggleAudio, onRemove: removeTile, onFavorite: (t) => toggleFavorite(t.channel), onDead: replaceDead });
+      const tile = new Tile(channel, { onToggle: toggleAudio, onRemove: removeTile, onFavorite: (t) => toggleFavorite(t.channel), onDead: replaceDead, onFeatured: toggleFeatured });
       tile.setFavorite(state.favorites.includes(channel.id));
       tiles.set(channel.id, tile);
       stage.append(tile.el);
@@ -94,6 +94,11 @@ function setAudio(id) {
 
 function toggleAudio(tile) {
   setAudio(audioId === tile.channel.id ? null : tile.channel.id);
+}
+
+function toggleFeatured(tile) {
+  setAudio(tile.channel.id);
+  setFeatured(true);
 }
 
 function removeTile(tile) {
