@@ -39,6 +39,7 @@ export const SOURCES = [
     hosts: OFFICIAL_HOSTS,
   },
   { name: 'IPTV 108', url: 'http://108.175.13.7/playlist.m3u', extra: true, mergeByName: true },
+  { name: 'm3u.cl', url: 'https://m3u.cl/lista/CL.m3u', extra: true, mergeByName: true },
 ];
 
 export const NO_CATEGORY = 'Sin categoría';
