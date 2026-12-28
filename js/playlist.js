@@ -46,6 +46,10 @@ export const SOURCES = [
   },
   { name: 'IPTV 108', url: 'http://108.175.13.7/playlist.m3u', extra: true, mergeByName: true },
   { name: 'm3u.cl', url: 'https://m3u.cl/lista/CL.m3u', extra: true, mergeByName: true },
+  { name: 'tdcdigital', url: 'https://raw.githubusercontent.com/tdcdigital/iptv/refs/heads/master/streams/cl.m3u', extra: true, mergeByName: true },
+  { name: 'iptv-org News', url: 'https://iptv-org.github.io/iptv/categories/news.m3u', extra: true, mergeByName: true },
+  { name: 'iptv-org Español', url: 'https://iptv-org.github.io/iptv/languages/spa.m3u', extra: true, mergeByName: true },
+  { name: 'hacks.tools News', url: 'https://live.hacks.tools/iptv/categories/news.m3u', extra: true, mergeByName: true },
 ];
 
 export const NO_CATEGORY = 'Sin categoría';

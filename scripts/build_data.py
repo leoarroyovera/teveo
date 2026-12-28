@@ -16,6 +16,10 @@ ASIELLB = "https://gist.githubusercontent.com/asiellb/e1c77c6d65096d0b972083fca4
 RADIOSTV = "https://raw.githubusercontent.com/leoarroyovera/CMF/refs/heads/main/RadiosTV.m3u"
 IPTV_108 = "http://108.175.13.7/playlist.m3u"
 M3UCL = "https://m3u.cl/lista/CL.m3u"
+TDCDIGITAL = "https://raw.githubusercontent.com/tdcdigital/iptv/refs/heads/master/streams/cl.m3u"
+IPTV_NEWS = "https://iptv-org.github.io/iptv/categories/news.m3u"
+IPTV_SPA = "https://iptv-org.github.io/iptv/languages/spa.m3u"
+HACKS_NEWS = "https://live.hacks.tools/iptv/categories/news.m3u"
 API = "https://iptv-org.github.io/api/"
 ORIGIN = "https://leoarroyovera.github.io"
 HEADERS = {"User-Agent": "Mozilla/5.0 (teveo-check)", "Origin": ORIGIN}
@@ -122,7 +126,11 @@ def main():
     asiellb_urls = official_urls(read_playlist([ASIELLB]))
     iptv108_urls = stream_urls(read_playlist([IPTV_108]))
     m3ucl_urls = stream_urls(read_playlist([M3UCL]))
-    urls = sorted(set(stream_urls(main_list) + stream_urls(radiostv_list) + gist_urls + asiellb_urls + iptv108_urls + m3ucl_urls))
+    tdcdigital_urls = stream_urls(read_playlist([TDCDIGITAL]))
+    news_urls = stream_urls(read_playlist([IPTV_NEWS]))
+    spa_urls = stream_urls(read_playlist([IPTV_SPA]))
+    hacks_urls = stream_urls(read_playlist([HACKS_NEWS]))
+    urls = sorted(set(stream_urls(main_list) + stream_urls(radiostv_list) + gist_urls + asiellb_urls + iptv108_urls + m3ucl_urls + tdcdigital_urls + news_urls + spa_urls + hacks_urls))
     with concurrent.futures.ThreadPoolExecutor(max_workers=24) as pool:
         status = dict(zip(urls, pool.map(check, urls)))
 
