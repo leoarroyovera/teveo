@@ -106,7 +106,7 @@ export class Tile {
       src: `${url}?volume=${this.audio ? 1 : 0}`,
       title: this.channel.name,
       allow: 'autoplay; encrypted-media',
-      referrerpolicy: 'strict-origin-when-cross-origin',
+      referrerpolicy: 'no-referrer',
       tabindex: '-1',
     });
     this.frame.addEventListener('load', () => this.setState('en-vivo'));
