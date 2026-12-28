@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>TeVeo: varios canales a la vez</title>
+  <meta name="description" content="Mira varios canales de televisión de Chile al mismo tiempo, elige cuál escuchar y guarda tus vistas.">
+  <meta name="theme-color" content="#1a2030">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main id="mosaico" aria-label="Canales en pantalla">
+    <div id="estado" class="estado" hidden></div>
+  </main>
+
+  <div id="zona-menu" aria-hidden="true"></div>
+
+  <nav id="barra" aria-label="Menú">
+    <h1 class="marca"><span class="barras" aria-hidden="true"></span>TeVeo</h1>
+    <button type="button" id="btn-canales" class="primario" disabled><span data-icon="grid"></span>Canales</button>
+    <div id="barra-vistas" class="barra-vistas"></div>
+    <button type="button" id="btn-mas" title="Todas las vistas" disabled><span data-icon="more"></span><span id="btn-mas-texto">Vistas</span></button>
+    <button type="button" id="btn-guardar" title="Guardar lo que ves como vista" disabled><span data-icon="save"></span><span class="texto-ancho">Guardar vista</span></button>
+    <span class="separador"></span>
+    <button type="button" id="btn-destacado" aria-label="Destacar el canal con audio" title="Destacar el canal con audio (D)" aria-pressed="false" disabled><span data-icon="featured"></span></button>
+    <button type="button" id="btn-compartir" aria-label="Compartir esta vista" title="Compartir esta vista" disabled><span data-icon="share"></span></button>
+    <button type="button" id="btn-pantalla" aria-label="Pantalla completa" title="Pantalla completa (F)" disabled><span data-icon="expand"></span></button>
+  </nav>
+
+  <dialog id="selector" class="selector" aria-labelledby="selector-titulo">
+    <form method="dialog">
+      <header>
+        <h2 id="selector-titulo" data-title></h2>
+        <label data-name-field>Nombre de la vista
+          <input type="text" maxlength="40" autocomplete="off" placeholder="Ej: Noticias">
+        </label>
+        <input type="search" data-search placeholder="Buscar canal" aria-label="Buscar canal" autocomplete="off">
+      </header>
+      <div class="bandeja" data-tray></div>
+      <div class="selector-cuerpo">
+        <nav data-nav aria-label="Categorías"></nav>
+        <div class="selector-lista" data-list></div>
+      </div>
+      <footer>
+        <span data-count></span>
+        <button type="button" data-clear>Quitar todos</button>
+        <button type="button" data-cancel>Cancelar</button>
+        <button type="submit" class="primario" data-confirm></button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="vistas" class="vistas" aria-labelledby="vistas-titulo">
+    <form method="dialog">
+      <header>
+        <h2 id="vistas-titulo">Vistas</h2>
+        <p>Las 4 primeras aparecen en el menú de abajo.</p>
+      </header>
+      <ul data-list></ul>
+      <footer>
+        <button type="button" data-new>Nueva vista</button>
+        <button class="primario">Cerrar</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="compartir" class="compartir" aria-labelledby="compartir-titulo">
+    <form method="dialog">
+      <header><h2 id="compartir-titulo">Copia este link</h2></header>
+      <input type="text" readonly aria-label="Link de la vista">
+      <footer><button class="primario">Cerrar</button></footer>
+    </form>
+  </dialog>
+
+  <div id="avisos" role="status" aria-live="polite" popover="manual"></div>
+
+  <script src="vendor/hls.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

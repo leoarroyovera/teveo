@@ -1,0 +1,10 @@
+{
+  "name": "teveo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "data": "python scripts/build_data.py",
+    "start": "python -m http.server 8080"
+  }
+}

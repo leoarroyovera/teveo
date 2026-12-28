@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseM3U, buildChannels, groupByCategory, resolveRefs, loadPlaylist, SOURCES } from '../js/playlist.js';
+import { computeLayout, computeFeatured, moveItem } from '../js/layout.js';
+import { loadState, saveState, encodeShare, decodeShare } from '../js/store.js';
+
+const IPTV = `#EXTM3U
+#EXTINF:-1 tvg-id="ADATV.cl@SD",ADA TV (720p)
+https://a.example/1.m3u8
+#EXTINF:-1 tvg-id="ADATV.cl@SD",ADA TV (720p)
+https://a.example/2.m3u8
+#EXTINF:-1 tvg-id="24Horas.cl@SD",24 Horas (1080p) [Not 24/7]
+#EXTVLCOPT:http-user-agent=Mozilla/5.0
+http://b.example/live.m3u8
+`;
+
+const RADIOS = `#EXTM3U
+#EXTINF:-1 tvg-name="ADN" type="stream" group-title="Radio", ADN
+https://c.example/ADN_SC
+#EXTINF:-1 tvg-name="ADN" group-title="TV", ADN
+https://c.example/adn.m3u8
+`;
+
+test('parser: nombres limpios, atributos y líneas de opciones', () => {
+  const entries = parseM3U(IPTV);
+  assert.equal(entries.length, 3);
+  assert.deepEqual(entries.map((e) => e.name), ['ADA TV', 'ADA TV', '24 Horas']);
+  assert.equal(entries[2].url, 'http://b.example/live.m3u8');
+  assert.equal(parseM3U(RADIOS)[0].group, 'Radio');
+});
+
+test('canales: fuentes repetidas, categorías y estado', () => {
+  const channels = buildChannels(
+    parseM3U(IPTV),
+    { '24Horas.cl': { c: 'news', l: 'https://l.example/x.png' } },
+    { 'https://a.example/1.m3u8': 'down', 'https://a.example/2.m3u8': 'ok', 'http://b.example/live.m3u8': 'down' },
+  );
+  assert.equal(channels.length, 2);
+  const [ada, horas] = channels;
+  assert.deepEqual(ada.sources.map((s) => s.status), ['ok', 'down']);
+  assert.equal(ada.down, false);
+  assert.equal(ada.category, 'Sin categoría');
+  assert.equal(horas.category, 'Noticias');
+  assert.equal(horas.down, true);
+  assert.deepEqual(groupByCategory(channels).map((g) => g.name), ['Noticias', 'Sin categoría']);
+});
+
+test('lista de respaldo: mismo nombre en grupos distintos son canales distintos', () => {
+  const channels = buildChannels(parseM3U(RADIOS));
+  assert.equal(channels.length, 2);
+  assert.notEqual(channels[0].id, channels[1].id);
+  assert.deepEqual(channels.map((c) => c.radio), [true, false]);
+});
+
+test('vistas guardadas se resuelven por id o por nombre', () => {
+  const channels = buildChannels(parseM3U(IPTV));
+  const found = resolveRefs([{ id: 'x', name: '24 horas' }, { id: 'ADATV.cl@SD', name: '' }, { id: 'no', name: 'no' }], channels);
+  assert.deepEqual(found.map((c) => c.name), ['24 Horas', 'ADA TV']);
+});
+
+test('respaldo: usa la siguiente fuente cuando una falla', async () => {
+  const calls = [];
+  const fetchFn = async (url) => {
+    calls.push(url);
+    if (url === SOURCES[0].url) throw new Error('sin red');
+    if (url === SOURCES[1].url) return { ok: false, status: 404 };
+    return { ok: true, text: async () => RADIOS };
+  };
+  const { source, entries } = await loadPlaylist(fetchFn);
+  assert.equal(source.name, 'RadiosTV');
+  assert.equal(entries.length, 2);
+  assert.equal(calls.length, 3);
+  await assert.rejects(loadPlaylist(async () => ({ ok: false, status: 500 })));
+});
+
+test('mosaico: recuadros iguales, 16:9, dentro del área y sin solaparse', () => {
+  for (const [width, height] of [[1920, 1030], [390, 780], [1000, 1000]]) {
+    for (let n = 1; n <= 16; n++) {
+      for (const rects of [computeLayout(n, width, height), computeFeatured(n, n - 1, width, height)]) {
+        assert.equal(rects.length, n);
+        for (const [i, a] of rects.entries()) {
+          assert.ok(a.x >= -0.5 && a.y >= -0.5 && a.x + a.w <= width + 0.5 && a.y + a.h <= height + 0.5, `fuera ${n} ${width}x${height}`);
+          assert.ok(Math.abs(a.w / a.h - 16 / 9) < 0.01);
+          for (const b of rects.slice(i + 1)) {
+            assert.ok(a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5 || a.y + a.h <= b.y + 0.5 || b.y + b.h <= a.y + 0.5, `solape ${n}`);
+          }
+        }
+      }
+      const widths = new Set(computeLayout(n, width, height).map((r) => r.w.toFixed(3)));
+      assert.equal(widths.size, 1);
+    }
+  }
+  const four = computeLayout(4, 1920, 1080);
+  assert.equal(new Set(four.map((r) => Math.round(r.y))).size, 2);
+});
+
+test('destacado: el elegido es el más grande', () => {
+  const rects = computeFeatured(5, 2, 1600, 900);
+  assert.equal(Math.max(...rects.map((r) => r.w)), rects[2].w);
+});
+
+test('reordenar', () => {
+  assert.deepEqual(moveItem(['a', 'b', 'c'], 0, 2), ['b', 'c', 'a']);
+});
+
+test('estado y link compartido', () => {
+  const memory = new Map();
+  const storage = { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) };
+  assert.equal(loadState(storage).current, null);
+  const refs = [{ id: 'ADATV.cl@SD', name: 'Ñuble TV' }];
+  saveState({ current: refs, views: [{ id: '1', name: 'Noche', channels: refs }], favorites: ['a'], featured: true }, storage);
+  assert.deepEqual(loadState(storage).views[0].channels, refs);
+  assert.deepEqual(decodeShare(encodeShare('Niñez', refs)), { name: 'Niñez', channels: refs });
+  assert.equal(decodeShare('basura%%'), null);
+});
