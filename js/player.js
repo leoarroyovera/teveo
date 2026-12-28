@@ -70,7 +70,8 @@ export class Tile {
     this.stop();
     const source = this.channel.sources[this.sourceIndex];
     if (source.embed) {
-      this.loadEmbed(source.url);
+      if (this.audio) this.loadEmbed(source.url);
+      else this.setState('en-vivo');
       return;
     }
     const url = playableUrl(source.url);
@@ -145,8 +146,11 @@ export class Tile {
     clearTimeout(this.watchdog);
     this.hls?.destroy();
     this.hls = null;
-    this.frame?.remove();
-    this.frame = null;
+    if (this.frame) {
+      this.frame.src = 'about:blank';
+      this.frame.remove();
+      this.frame = null;
+    }
     this.el?.classList.remove('solo-audio');
     this.video.removeAttribute('src');
     this.video.load();
@@ -158,8 +162,12 @@ export class Tile {
     this.video.muted = !on;
     this.el.classList.toggle('al-aire', on);
     this.speaker.replaceChildren(icon(on ? 'sound' : 'muted'));
-    if (this.frame) this.load();
-    else if (on) this.play();
+    if (this.channel.sources[this.sourceIndex]?.embed) {
+      if (on) this.load();
+      else this.stop();
+    } else if (on) {
+      this.play();
+    }
   }
 
   setFavorite(on) {
