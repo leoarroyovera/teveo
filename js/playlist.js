@@ -31,6 +31,13 @@ export const SOURCES = [
     hosts: OFFICIAL_HOSTS,
   },
   { name: 'RadiosTV', url: 'https://raw.githubusercontent.com/leoarroyovera/CMF/refs/heads/main/RadiosTV.m3u', extra: true, mergeByName: true },
+  {
+    name: 'asiellb',
+    url: 'https://gist.githubusercontent.com/asiellb/e1c77c6d65096d0b972083fca4e1c32d/raw/c48de2abe1a02ec685b02648b943424251bb1c8a/IPTVChile1',
+    extra: true,
+    mergeByName: true,
+    hosts: OFFICIAL_HOSTS,
+  },
 ];
 
 export const NO_CATEGORY = 'Sin categoría';
