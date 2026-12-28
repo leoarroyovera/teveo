@@ -250,7 +250,7 @@ function openSharedLink() {
 
 function initialCandidates() {
   const preferred = ['tvn', 'mega', 'chilevision', 'canal-13', '24-horas'];
-  const alive = channels.filter((c) => !c.down);
+  const alive = channels.filter((c) => !c.down && !c.radio); // la vista inicial es de TV
   const first = preferred.map((p) => alive.find((c) => slug(c.name) === p)).filter(Boolean);
   return [...new Set([...first, ...alive])];
 }
@@ -284,7 +284,6 @@ async function start() {
   channels = buildChannels(result.entries, meta.channels, status.urls);
   ready = true;
   for (const button of document.querySelectorAll('#barra button')) button.disabled = false;
-  if (result.source.backup) toast('La lista principal no respondió. Se está usando la lista de respaldo RadiosTV.');
 
   if (!openSharedLink()) {
     if (state.current) setScreen(resolveRefs(state.current, channels), { save: false });

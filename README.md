@@ -29,7 +29,8 @@ Se le suma la [lista por país](https://iptv-org.github.io/iptv/countries/cl.m3u
 También se suma la [lista de Eghost1](https://gist.github.com/Eghost1/cdae6249795e033e7d14c49d41590b26), pero solo sus
 señales alojadas por los propios canales (ver `OFFICIAL_HOSTS` en `js/playlist.js`). TVN se ve con su reproductor
 oficial incrustado, que se recarga al activar o quitar el audio.
-Como último respaldo se usa [`RadiosTV.m3u`](https://github.com/leoarroyovera/CMF).
+Además se suma siempre [`RadiosTV.m3u`](https://github.com/leoarroyovera/CMF), con radios y canales regionales;
+sus señales se unen por nombre a los canales ya listados (radios y TV por separado).
 TeVeo no aloja ninguna señal: cada canal se reproduce desde su emisor.
 
 `scripts/build_data.py` agrega categoría y logo desde la base de iptv-org y revisa qué streams responden.

@@ -22,11 +22,10 @@ export const SOURCES = [
     name: 'Eghost1',
     url: 'https://gist.githubusercontent.com/Eghost1/cdae6249795e033e7d14c49d41590b26/raw/canales.m3u',
     extra: true,
-    optional: true, // por sí sola no evita pasar al respaldo
     mergeByName: true, // no trae tvg-id
     hosts: OFFICIAL_HOSTS,
   },
-  { name: 'RadiosTV', url: 'https://raw.githubusercontent.com/leoarroyovera/CMF/refs/heads/main/RadiosTV.m3u', backup: true },
+  { name: 'RadiosTV', url: 'https://raw.githubusercontent.com/leoarroyovera/CMF/refs/heads/main/RadiosTV.m3u', extra: true, mergeByName: true },
 ];
 
 export const NO_CATEGORY = 'Sin categoría';
@@ -119,12 +118,14 @@ export function buildChannels(entries, meta = {}, status = {}) {
   const byName = new Map();
   for (const entry of entries) {
     const nameKey = slug(entry.name);
+    const radio = /radio/i.test(entry.group) && !/tv/i.test(entry.group);
+    const mergeKey = `${radio ? 'radio' : 'tv'}:${nameKey}`; // una radio no se une a un canal de TV homónimo
     const fromIptv = iptvCategory(entry.group);
     // Las categorías de iptv-org no distinguen canales: el mismo canal llega con y sin ellas.
     const groupKey = fromIptv === null ? slug(entry.group) : '';
     let id = entry.tvgId || `n:${nameKey}`;
     // Una misma URL es el mismo canal, aunque otra lista lo nombre distinto.
-    const named = entry.mergeByName ? byName.get(nameKey) : undefined;
+    const named = entry.mergeByName ? byName.get(mergeKey) : undefined;
     let channel = byUrl.get(entry.url) || named || byId.get(id);
     if (!byUrl.has(entry.url) && !named && channel && (channel.nameKey !== nameKey || channel.groupKey !== groupKey)) {
       id = `${id}#${groupKey ? `${groupKey}-` : ''}${nameKey}`;
@@ -139,11 +140,11 @@ export function buildChannels(entries, meta = {}, status = {}) {
         groupKey,
         category: (fromIptv === null ? entry.group : fromIptv) || categoryLabel(info.c),
         logo: entry.logo || info.l || '',
-        radio: /radio/i.test(entry.group) && !/tv/i.test(entry.group),
+        radio,
         sources: [],
       };
       byId.set(id, channel);
-      if (!byName.has(nameKey)) byName.set(nameKey, channel);
+      if (!byName.has(mergeKey)) byName.set(mergeKey, channel);
     }
     if (fromIptv && channel.category === NO_CATEGORY) channel.category = fromIptv;
     channel.logo ||= entry.logo;
@@ -192,7 +193,6 @@ export function resolveRefs(refs, channels) {
 
 /**
  * Junta la primera lista principal que responda con las listas extra.
- * Si ninguna entrega canales, usa el respaldo.
  */
 export async function loadPlaylist(fetchFn = fetch, sources = SOURCES, timeoutMs = 9000) {
   const errors = [];
@@ -219,12 +219,10 @@ export async function loadPlaylist(fetchFn = fetch, sources = SOURCES, timeoutMs
   }
 
   const [main, ...extras] = await Promise.all([
-    firstOf(sources.filter((s) => !s.extra && !s.backup)),
+    firstOf(sources.filter((s) => !s.extra)),
     ...sources.filter((s) => s.extra).map(read),
   ]);
   const found = [main, ...extras].filter(Boolean);
-  if (found.some((r) => !r.source.optional)) return { entries: found.flatMap((r) => r.entries), source: found[0].source };
-  const backup = await firstOf(sources.filter((s) => s.backup));
-  if (backup) return backup;
+  if (found.length) return { entries: found.flatMap((r) => r.entries), source: found[0].source };
   throw new Error(errors.join(' · '));
 }

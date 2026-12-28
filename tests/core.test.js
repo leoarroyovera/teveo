@@ -52,6 +52,19 @@ test('lista de respaldo: mismo nombre en grupos distintos son canales distintos'
   assert.deepEqual(channels.map((c) => c.radio), [true, false]);
 });
 
+test('unión por nombre: una radio no se mezcla con el canal de TV homónimo', () => {
+  const list = parseM3U(`#EXTM3U
+#EXTINF:-1 tvg-id="13C.cl@SD",13C
+https://a.example/tv.m3u8
+#EXTINF:-1 group-title="Radio",13c
+https://a.example/radio.mp3
+#EXTINF:-1 group-title="TV",13C
+https://a.example/tv2.m3u8
+`);
+  const channels = buildChannels(list.map((e) => ({ ...e, mergeByName: true })));
+  assert.deepEqual(channels.map((c) => [c.radio, c.sources.length]), [[false, 2], [true, 1]]);
+});
+
 test('vistas guardadas se resuelven por id o por nombre', () => {
   const channels = buildChannels(parseM3U(IPTV));
   const found = resolveRefs([{ id: 'x', name: '24 horas' }, { id: 'ADATV.cl@SD', name: '' }, { id: 'no', name: 'no' }], channels);
@@ -61,7 +74,7 @@ test('vistas guardadas se resuelven por id o por nombre', () => {
 const byName = (name) => SOURCES.find((s) => s.name === name).url;
 const answer = (text) => ({ ok: true, text: async () => text });
 
-test('respaldo: solo cuando fallan la lista principal y la extra', async () => {
+test('RadiosTV se suma aunque falle la lista principal', async () => {
   const fetchFn = async (url) => {
     if (url === byName('jsDelivr')) throw new Error('sin red');
     if (url === byName('RadiosTV')) return answer(RADIOS);
@@ -88,7 +101,7 @@ https://d.example/n.m3u8
     return answer(url === byName('jsDelivr') ? IPTV : extra);
   });
   assert.equal(source.name, 'jsDelivr');
-  assert.ok(!calls.includes(byName('RadiosTV')));
+  assert.ok(calls.includes(byName('RadiosTV')));
   const channels = buildChannels(entries);
   assert.deepEqual(channels.map((c) => c.name), ['ADA TV', '24 Horas', 'Nuevo']);
   assert.equal(channels[0].category, 'Religión');

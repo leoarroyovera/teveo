@@ -12,7 +12,7 @@ PLAYLISTS = [
 ]
 EXTRA = "https://iptv-org.github.io/iptv/countries/cl.m3u"
 GIST = "https://gist.githubusercontent.com/Eghost1/cdae6249795e033e7d14c49d41590b26/raw/canales.m3u"
-BACKUP = "https://raw.githubusercontent.com/leoarroyovera/CMF/refs/heads/main/RadiosTV.m3u"
+RADIOSTV = "https://raw.githubusercontent.com/leoarroyovera/CMF/refs/heads/main/RadiosTV.m3u"
 API = "https://iptv-org.github.io/api/"
 ORIGIN = "https://leoarroyovera.github.io"
 HEADERS = {"User-Agent": "Mozilla/5.0 (teveo-check)", "Origin": ORIGIN}
@@ -112,11 +112,11 @@ def main():
     main_list = "\n".join(filter(None, (main_list, extra_list)))
     if not main_list:
         raise SystemExit("No se pudo descargar la lista principal.")
-    backup_list = read_playlist([BACKUP])
+    radiostv_list = read_playlist([RADIOSTV])
 
     meta = build_meta(channel_ids(main_list))
     gist_urls = official_urls(read_playlist([GIST]))
-    urls = sorted(set(stream_urls(main_list) + stream_urls(backup_list) + gist_urls))
+    urls = sorted(set(stream_urls(main_list) + stream_urls(radiostv_list) + gist_urls))
     with concurrent.futures.ThreadPoolExecutor(max_workers=24) as pool:
         status = dict(zip(urls, pool.map(check, urls)))
 
