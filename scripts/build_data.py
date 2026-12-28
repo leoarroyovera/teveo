@@ -10,6 +10,7 @@ PLAYLISTS = [
     "https://cdn.jsdelivr.net/gh/iptv-org/iptv@refs/heads/master/streams/cl.m3u",
     "https://raw.githubusercontent.com/iptv-org/iptv/refs/heads/master/streams/cl.m3u",
 ]
+EXTRA = "https://iptv-org.github.io/iptv/countries/cl.m3u"
 BACKUP = "https://raw.githubusercontent.com/leoarroyovera/CMF/refs/heads/main/RadiosTV.m3u"
 API = "https://iptv-org.github.io/api/"
 ORIGIN = "https://leoarroyovera.github.io"
@@ -99,6 +100,8 @@ def build_meta(ids):
 
 def main():
     main_list = read_playlist(PLAYLISTS)
+    extra_list = read_playlist([EXTRA])
+    main_list = "\n".join(filter(None, (main_list, extra_list)))
     if not main_list:
         raise SystemExit("No se pudo descargar la lista principal.")
     backup_list = read_playlist([BACKUP])

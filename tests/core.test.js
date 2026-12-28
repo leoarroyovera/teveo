@@ -58,19 +58,43 @@ test('vistas guardadas se resuelven por id o por nombre', () => {
   assert.deepEqual(found.map((c) => c.name), ['24 Horas', 'ADA TV']);
 });
 
-test('respaldo: usa la siguiente fuente cuando una falla', async () => {
-  const calls = [];
+const byName = (name) => SOURCES.find((s) => s.name === name).url;
+const answer = (text) => ({ ok: true, text: async () => text });
+
+test('respaldo: solo cuando fallan la lista principal y la extra', async () => {
   const fetchFn = async (url) => {
-    calls.push(url);
-    if (url === SOURCES[0].url) throw new Error('sin red');
-    if (url === SOURCES[1].url) return { ok: false, status: 404 };
-    return { ok: true, text: async () => RADIOS };
+    if (url === byName('jsDelivr')) throw new Error('sin red');
+    if (url === byName('RadiosTV')) return answer(RADIOS);
+    return { ok: false, status: 404 };
   };
   const { source, entries } = await loadPlaylist(fetchFn);
   assert.equal(source.name, 'RadiosTV');
   assert.equal(entries.length, 2);
-  assert.equal(calls.length, 3);
   await assert.rejects(loadPlaylist(async () => ({ ok: false, status: 500 })));
+});
+
+test('lista extra: se suma a la principal sin duplicar canales', async () => {
+  const extra = `#EXTM3U
+#EXTINF:-1 tvg-id="ADATV.cl@SD" tvg-logo="https://l.example/ada.png" group-title="Religious",ADA TV (Chile) (720p)
+https://a.example/1.m3u8
+#EXTINF:-1 tvg-id="",Otro nombre
+https://a.example/2.m3u8
+#EXTINF:-1 tvg-id="Nuevo.cl@SD" group-title="Undefined",Nuevo
+https://d.example/n.m3u8
+`;
+  const calls = [];
+  const { entries, source } = await loadPlaylist(async (url) => {
+    calls.push(url);
+    return answer(url === byName('jsDelivr') ? IPTV : extra);
+  });
+  assert.equal(source.name, 'jsDelivr');
+  assert.ok(!calls.includes(byName('RadiosTV')));
+  const channels = buildChannels(entries);
+  assert.deepEqual(channels.map((c) => c.name), ['ADA TV', '24 Horas', 'Nuevo']);
+  assert.equal(channels[0].category, 'Religión');
+  assert.equal(channels[0].logo, 'https://l.example/ada.png');
+  assert.equal(channels[0].sources.length, 2);
+  assert.equal(channels[2].category, 'Sin categoría');
 });
 
 test('mosaico: recuadros iguales, 16:9, dentro del área y sin solaparse', () => {

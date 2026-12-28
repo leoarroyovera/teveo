@@ -3,6 +3,8 @@
 export const SOURCES = [
   { name: 'jsDelivr', url: 'https://cdn.jsdelivr.net/gh/iptv-org/iptv@refs/heads/master/streams/cl.m3u' },
   { name: 'GitHub', url: 'https://raw.githubusercontent.com/iptv-org/iptv/refs/heads/master/streams/cl.m3u' },
+  // Se suma a la principal: agrega canales, logos y categorías.
+  { name: 'iptv-org Chile', url: 'https://iptv-org.github.io/iptv/countries/cl.m3u', extra: true },
   { name: 'RadiosTV', url: 'https://raw.githubusercontent.com/leoarroyovera/CMF/refs/heads/main/RadiosTV.m3u', backup: true },
 ];
 
@@ -46,6 +48,7 @@ export function parseM3U(text) {
         const name = title
           .replace(/\s*\[[^\]]*\]/g, '')
           .replace(/\s*\(\d{3,4}[pi]\)/gi, '')
+          .replace(/\s*\(Chile\)/gi, '') // la lista por país lo agrega a canales que ya están sin él
           .trim() || attrs['tvg-name'] || 'Canal sin nombre';
         entries.push({
           tvgId: attrs['tvg-id'] || '',
@@ -67,15 +70,31 @@ export function categoryLabel(id) {
 
 const STATUS_RANK = { ok: 0, unknown: 1, cors: 2, down: 3 };
 
+/**
+ * iptv-org escribe las categorías en inglés y separadas por ";". Devuelve null si el grupo es
+ * propio de otra lista (como "TV" o "Locales Radio") y '' si no aporta categoría.
+ */
+function iptvCategory(group) {
+  const parts = group.toLowerCase().split(';').filter(Boolean);
+  if (!parts.every((p) => p === 'undefined' || CATEGORY_NAMES[p])) return null;
+  const known = parts.filter((p) => p !== 'undefined');
+  const id = known.find((p) => p !== 'general') || known[0];
+  return id ? CATEGORY_NAMES[id] : '';
+}
+
 /** Une las fuentes repetidas de un mismo canal y le agrega categoría, logo y estado. */
 export function buildChannels(entries, meta = {}, status = {}) {
   const byId = new Map();
+  const byUrl = new Map();
   for (const entry of entries) {
     const nameKey = slug(entry.name);
-    const groupKey = slug(entry.group);
+    const fromIptv = iptvCategory(entry.group);
+    // Las categorías de iptv-org no distinguen canales: el mismo canal llega con y sin ellas.
+    const groupKey = fromIptv === null ? slug(entry.group) : '';
     let id = entry.tvgId || `n:${nameKey}`;
-    let channel = byId.get(id);
-    if (channel && (channel.nameKey !== nameKey || channel.groupKey !== groupKey)) {
+    // Una misma URL es el mismo canal, aunque otra lista lo nombre distinto.
+    let channel = byUrl.get(entry.url) || byId.get(id);
+    if (!byUrl.has(entry.url) && channel && (channel.nameKey !== nameKey || channel.groupKey !== groupKey)) {
       id = `${id}#${groupKey ? `${groupKey}-` : ''}${nameKey}`;
       channel = byId.get(id);
     }
@@ -86,14 +105,17 @@ export function buildChannels(entries, meta = {}, status = {}) {
         name: entry.name,
         nameKey,
         groupKey,
-        category: entry.group || categoryLabel(info.c),
+        category: (fromIptv === null ? entry.group : fromIptv) || categoryLabel(info.c),
         logo: entry.logo || info.l || '',
         radio: /radio/i.test(entry.group) && !/tv/i.test(entry.group),
         sources: [],
       };
       byId.set(id, channel);
     }
-    if (!channel.sources.some((s) => s.url === entry.url)) {
+    if (fromIptv && channel.category === NO_CATEGORY) channel.category = fromIptv;
+    channel.logo ||= entry.logo;
+    if (!byUrl.has(entry.url)) {
+      byUrl.set(entry.url, channel);
       channel.sources.push({ url: entry.url, status: status[entry.url] || 'unknown' });
     }
   }
@@ -132,10 +154,13 @@ export function resolveRefs(refs, channels) {
   return found;
 }
 
-/** Prueba cada fuente en orden y devuelve la primera que entregue canales. */
+/**
+ * Junta la primera lista principal que responda con las listas extra.
+ * Si ninguna entrega canales, usa el respaldo.
+ */
 export async function loadPlaylist(fetchFn = fetch, sources = SOURCES, timeoutMs = 9000) {
   const errors = [];
-  for (const source of sources) {
+  async function read(source) {
     try {
       const response = await fetchFn(source.url, { signal: AbortSignal.timeout(timeoutMs) });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -144,7 +169,24 @@ export async function loadPlaylist(fetchFn = fetch, sources = SOURCES, timeoutMs
       return { entries, source };
     } catch (error) {
       errors.push(`${source.name}: ${error.message}`);
+      return null;
     }
   }
+  async function firstOf(list) {
+    for (const source of list) {
+      const result = await read(source);
+      if (result) return result;
+    }
+    return null;
+  }
+
+  const [main, ...extras] = await Promise.all([
+    firstOf(sources.filter((s) => !s.extra && !s.backup)),
+    ...sources.filter((s) => s.extra).map(read),
+  ]);
+  const found = [main, ...extras].filter(Boolean);
+  if (found.length) return { entries: found.flatMap((r) => r.entries), source: found[0].source };
+  const backup = await firstOf(sources.filter((s) => s.backup));
+  if (backup) return backup;
   throw new Error(errors.join(' · '));
 }

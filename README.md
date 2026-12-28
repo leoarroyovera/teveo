@@ -25,6 +25,7 @@ Las vistas y favoritos se guardan en el navegador de cada equipo.
 ## Canales
 
 La lista es [`cl.m3u` de iptv-org](https://github.com/iptv-org/iptv), por jsDelivr y, si falla, por GitHub.
+Se le suma la [lista por país](https://iptv-org.github.io/iptv/countries/cl.m3u), que aporta más canales, logos y categorías.
 Como último respaldo se usa [`RadiosTV.m3u`](https://github.com/leoarroyovera/CMF).
 TeVeo no aloja ninguna señal: cada canal se reproduce desde su emisor.
 
