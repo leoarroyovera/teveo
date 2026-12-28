@@ -10,6 +10,12 @@ export const OFFICIAL_HOSTS = [
   'ott.tv5monde.com', 'www.bloomberg.com',
 ];
 
+// Nombres de listas extra que corresponden al mismo canal de la lista principal.
+const NAME_ALIASES = {
+  'tvn-24-horas': '24-horas',
+  'tvn-24-horas-2': '24-horas',
+};
+
 // Canales cuyo reproductor oficial va antes que las demás fuentes, porque las otras no funcionan.
 const PREFER_EMBED = ['tvn'];
 
@@ -133,7 +139,8 @@ export function buildChannels(entries, meta = {}, status = {}) {
   for (const entry of entries) {
     const nameKey = slug(entry.name);
     const radio = /radio/i.test(entry.group) && !/tv/i.test(entry.group);
-    const mergeKey = `${radio ? 'radio' : 'tv'}:${nameKey}`; // una radio no se une a un canal de TV homónimo
+    const canonical = NAME_ALIASES[nameKey] || nameKey;
+    const mergeKey = `${radio ? 'radio' : 'tv'}:${canonical}`; // una radio no se une a un canal de TV homónimo
     const fromIptv = iptvCategory(entry.group);
     // Las categorías de iptv-org no distinguen canales: el mismo canal llega con y sin ellas.
     const groupKey = fromIptv === null ? slug(entry.group) : '';

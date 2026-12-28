@@ -131,6 +131,29 @@ https://a.example/tvn.m3u8
   assert.equal(channels[1].category, 'España');
 });
 
+test('alias de nombre: TVN 24 Horas se une al canal 24 Horas', () => {
+  const main = parseM3U(`#EXTM3U
+#EXTINF:-1 tvg-id="24Horas.cl@SD",24 Horas (1080p)
+http://b.example/24h.m3u8
+`);
+  const extra = parseM3U(`#EXTM3U
+#EXTINF:-1,TVN 24 Horas
+https://mdstrm.com/live-stream-playlist/57d1a22064f5d85712b20dab.m3u8
+#EXTINF:-1,TVN 24 Horas 2
+https://mdstrm.com/live-stream-playlist-v/53443c472c6e89675103cc4c.m3u8
+`).map((e) => ({ ...e, mergeByName: true }));
+  const channels = buildChannels([...main, ...extra], {}, {
+    'http://b.example/24h.m3u8': 'down',
+    'https://mdstrm.com/live-stream-playlist/57d1a22064f5d85712b20dab.m3u8': 'ok',
+    'https://mdstrm.com/live-stream-playlist-v/53443c472c6e89675103cc4c.m3u8': 'ok',
+  });
+  const ch = channels.find((c) => c.name === '24 Horas');
+  assert.ok(ch, '24 Horas debe existir');
+  assert.equal(ch.sources.length, 3);
+  assert.equal(ch.down, false);
+  assert.ok(!channels.find((c) => c.name === 'TVN 24 Horas'), 'TVN 24 Horas no debe ser un canal aparte');
+});
+
 test('mosaico: recuadros iguales, 16:9, dentro del área y sin solaparse', () => {
   for (const [width, height] of [[1920, 1030], [390, 780], [1000, 1000]]) {
     for (let n = 1; n <= 16; n++) {
