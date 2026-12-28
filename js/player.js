@@ -102,10 +102,11 @@ export class Tile {
   loadEmbed(url) {
     this.setState('cargando', 'Abriendo el reproductor del canal…');
     this.watchdog = setTimeout(() => this.fail(), START_TIMEOUT_MS);
+    const sep = url.includes('?') ? '&' : '?';
     this.frame = el('iframe', {
-      src: `${url}?volume=${this.audio ? 1 : 0}`,
+      src: `${url}${sep}autoplay=true&mute=${this.audio ? 'false' : 'true'}`,
       title: this.channel.name,
-      allow: 'autoplay; encrypted-media',
+      allow: 'autoplay; encrypted-media; gyroscope; picture-in-picture',
       referrerpolicy: 'no-referrer',
       tabindex: '-1',
     });

@@ -3,7 +3,7 @@
 // De las listas de terceros solo se toman señales alojadas por los propios canales: traen además
 // retransmisiones de TV de pago y direcciones con cuentas ajenas, que no se publican.
 export const OFFICIAL_HOSTS = [
-  'rudo.video', 'vmf.edge-online.chv.cl', 'fast-channels.atresmedia.com', 'ztnr.rtve.es',
+  'mdstrm.com', 'vmf.edge-online.chv.cl', 'fast-channels.atresmedia.com', 'ztnr.rtve.es',
   'rtvelivestream.akamaized.net', 'static.france24.com', 'multimedia.eitb.eus', 'streaming-live.rtp.pt',
   'directes-tv-int.ccma.cat', 'news.files.bbci.co.uk', 'live-hls-web-aje.akamaized.net', 'ntv1.akamaized.net',
   'tagesschau.akamaized.net', 'mcdn.daserste.de', 'dwamdstream104.akamaized.net', 'congresodirecto.akamaized.net',
@@ -12,6 +12,11 @@ export const OFFICIAL_HOSTS = [
 
 // Canales cuyo reproductor oficial va antes que las demás fuentes, porque las otras no funcionan.
 const PREFER_EMBED = ['tvn'];
+
+// Reproductores oficiales embebidos que se inyectan como fuente extra.
+const EMBED_ENTRIES = [
+  { tvgId: '', name: 'TVN', url: 'https://mdstrm.com/live-stream/533adcc949386ce765657d7c', group: 'General', logo: '', mergeByName: true },
+];
 
 export const SOURCES = [
   { name: 'jsDelivr', url: 'https://cdn.jsdelivr.net/gh/iptv-org/iptv@refs/heads/master/streams/cl.m3u' },
@@ -50,7 +55,7 @@ export function slug(text) {
 }
 
 /** Reproductor web de un canal: se muestra incrustado, no es un stream. */
-export const isEmbed = (url) => /^https:\/\/rudo\.video\/live\//i.test(url);
+export const isEmbed = (url) => /^https:\/\/mdstrm\.com\/live-stream\//i.test(url);
 
 /** Repara textos con la codificación duplicada ("EspaÃ±a" → "España"). */
 function fixEncoding(text) {
@@ -194,7 +199,7 @@ export function resolveRefs(refs, channels) {
 /**
  * Junta la primera lista principal que responda con las listas extra.
  */
-export async function loadPlaylist(fetchFn = fetch, sources = SOURCES, timeoutMs = 9000) {
+export async function loadPlaylist(fetchFn = fetch, sources = SOURCES, timeoutMs = 9000, { embeds = EMBED_ENTRIES } = {}) {
   const errors = [];
   async function read(source) {
     try {
@@ -223,6 +228,8 @@ export async function loadPlaylist(fetchFn = fetch, sources = SOURCES, timeoutMs
     ...sources.filter((s) => s.extra).map(read),
   ]);
   const found = [main, ...extras].filter(Boolean);
-  if (found.length) return { entries: found.flatMap((r) => r.entries), source: found[0].source };
-  throw new Error(errors.join(' · '));
+  if (!found.length) throw new Error(errors.join(' · '));
+  const entries = found.flatMap((r) => r.entries);
+  entries.push(...embeds);
+  return { entries, source: found[0].source };
 }

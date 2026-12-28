@@ -80,10 +80,11 @@ test('RadiosTV se suma aunque falle la lista principal', async () => {
     if (url === byName('RadiosTV')) return answer(RADIOS);
     return { ok: false, status: 404 };
   };
-  const { source, entries } = await loadPlaylist(fetchFn);
+  const opts = { embeds: [] };
+  const { source, entries } = await loadPlaylist(fetchFn, undefined, undefined, opts);
   assert.equal(source.name, 'RadiosTV');
   assert.equal(entries.length, 2);
-  await assert.rejects(loadPlaylist(async () => ({ ok: false, status: 500 })));
+  await assert.rejects(loadPlaylist(async () => ({ ok: false, status: 500 }), undefined, undefined, opts));
 });
 
 test('lista extra: se suma a la principal sin duplicar canales', async () => {
@@ -99,7 +100,7 @@ https://d.example/n.m3u8
   const { entries, source } = await loadPlaylist(async (url) => {
     calls.push(url);
     return answer(url === byName('jsDelivr') ? IPTV : extra);
-  });
+  }, undefined, undefined, { embeds: [] });
   assert.equal(source.name, 'jsDelivr');
   assert.ok(calls.includes(byName('RadiosTV')));
   const channels = buildChannels(entries);
@@ -113,7 +114,7 @@ https://d.example/n.m3u8
 test('lista de terceros: solo dominios oficiales, unida por nombre', async () => {
   const gist = `#EXTM3U
 #EXTINF:-1 group-title="Chile",TVN
-https://rudo.video/live/tvn
+https://mdstrm.com/live-stream/abc123
 #EXTINF:-1 group-title="EspaÃ±a",TVE La 1
 https://rtvelivestream.akamaized.net/la1.m3u8
 #EXTINF:-1 group-title="Sports",Pago
@@ -126,7 +127,7 @@ https://a.example/tvn.m3u8
   const { entries } = await loadPlaylist(async (url) => answer(url === byName('Eghost1') ? gist : tvn));
   const channels = buildChannels(entries, {}, { 'https://a.example/tvn.m3u8': 'ok' });
   assert.deepEqual(channels.map((c) => c.name), ['TVN', 'TVE La 1']);
-  assert.deepEqual(channels[0].sources.map((s) => s.embed), [true, false]);
+  assert.deepEqual(channels[0].sources.map((s) => s.embed), [true, true, false]);
   assert.equal(channels[1].category, 'España');
 });
 
