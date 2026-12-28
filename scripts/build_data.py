@@ -12,7 +12,9 @@ PLAYLISTS = [
 ]
 EXTRA = "https://iptv-org.github.io/iptv/countries/cl.m3u"
 GIST = "https://gist.githubusercontent.com/Eghost1/cdae6249795e033e7d14c49d41590b26/raw/canales.m3u"
+ASIELLB = "https://gist.githubusercontent.com/asiellb/e1c77c6d65096d0b972083fca4e1c32d/raw/c48de2abe1a02ec685b02648b943424251bb1c8a/IPTVChile1"
 RADIOSTV = "https://raw.githubusercontent.com/leoarroyovera/CMF/refs/heads/main/RadiosTV.m3u"
+IPTV_108 = "http://108.175.13.7/playlist.m3u"
 API = "https://iptv-org.github.io/api/"
 ORIGIN = "https://leoarroyovera.github.io"
 HEADERS = {"User-Agent": "Mozilla/5.0 (teveo-check)", "Origin": ORIGIN}
@@ -116,7 +118,9 @@ def main():
 
     meta = build_meta(channel_ids(main_list))
     gist_urls = official_urls(read_playlist([GIST]))
-    urls = sorted(set(stream_urls(main_list) + stream_urls(radiostv_list) + gist_urls))
+    asiellb_urls = official_urls(read_playlist([ASIELLB]))
+    iptv108_urls = stream_urls(read_playlist([IPTV_108]))
+    urls = sorted(set(stream_urls(main_list) + stream_urls(radiostv_list) + gist_urls + asiellb_urls + iptv108_urls))
     with concurrent.futures.ThreadPoolExecutor(max_workers=24) as pool:
         status = dict(zip(urls, pool.map(check, urls)))
 

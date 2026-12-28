@@ -38,6 +38,7 @@ export const SOURCES = [
     mergeByName: true,
     hosts: OFFICIAL_HOSTS,
   },
+  { name: 'IPTV 108', url: 'http://108.175.13.7/playlist.m3u', extra: true, mergeByName: true },
 ];
 
 export const NO_CATEGORY = 'Sin categoría';
