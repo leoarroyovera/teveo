@@ -73,6 +73,16 @@ export function slug(text) {
     .replace(/^-|-$/g, '');
 }
 
+/**
+ * Clave con la que se descarta un canal en data/channels.json: el slug del nombre con los alias
+ * aplicados, para que coincida con el canal que realmente se ve (p. ej. "TVN 24 Horas" → "24-horas").
+ * Es el mismo valor que usa buildChannels para unir fuentes por nombre.
+ */
+export function channelKey(name) {
+  const s = slug(name);
+  return NAME_ALIASES[s] || s;
+}
+
 /** Reproductor web de un canal: se muestra incrustado, no es un stream. */
 export const isEmbed = (url) => /^https:\/\/mdstrm\.com\/live-stream\//i.test(url);
 
@@ -136,7 +146,8 @@ function iptvCategory(group) {
 }
 
 /** Une las fuentes repetidas de un mismo canal y le agrega categoría, logo y estado. */
-export function buildChannels(entries, meta = {}, status = {}) {
+export function buildChannels(entries, meta = {}, status = {}, excluded = []) {
+  const skip = new Set(excluded);
   const byId = new Map();
   const byUrl = new Map();
   const byName = new Map();
@@ -178,7 +189,8 @@ export function buildChannels(entries, meta = {}, status = {}) {
       channel.sources.push({ url: entry.url, status: status[entry.url] || 'unknown', embed: isEmbed(entry.url) });
     }
   }
-  const channels = [...byId.values()];
+  // Un canal excluido (lo usa el panel #admin) se omite por completo, aquí y en build_data.py.
+  const channels = [...byId.values()].filter((c) => !skip.has(channelKey(c.name)));
   for (const channel of channels) {
     // Un reproductor incrustado no permite silenciar al instante: va después de los streams que sirven.
     const embedRank = PREFER_EMBED.includes(channel.nameKey) ? -1 : 0.5;

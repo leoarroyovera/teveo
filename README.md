@@ -33,8 +33,21 @@ Además se suma siempre [`RadiosTV.m3u`](https://github.com/leoarroyovera/CMF), 
 sus señales se unen por nombre a los canales ya listados (radios y TV por separado).
 TeVeo no aloja ninguna señal: cada canal se reproduce desde su emisor.
 
+Cada canal reúne todas las fuentes que lo transmiten (las distintas listas aportan respaldos). Basta que
+una responda para que el canal se muestre activo; al fallar una fuente en vivo, el reproductor pasa a la
+siguiente.
+
 `scripts/build_data.py` agrega categoría y logo desde la base de iptv-org y revisa qué streams responden.
 Lo ejecuta GitHub Actions en cada push y una vez al día.
+
+### Curar la lista de canales
+
+`data/channels.json` guarda los canales descartados (por nombre normalizado). `build_data.py` no revisa
+sus señales —así la generación diaria es más rápida— y el sitio no los muestra. Para editarlo:
+
+1. Abre el sitio con `#admin` (p. ej. `.../teveo/#admin`) para ver todos los canales, incluidos los sin señal.
+2. Desmarca los que no quieras y pulsa **Descargar channels.json**.
+3. Reemplaza `data/channels.json` con el archivo descargado y haz commit.
 
 - La revisión corre fuera de Chile, así que un canal marcado "sin señal" puede funcionar igual. Por eso no se ocultan.
 - GitHub pausa las tareas programadas tras 60 días sin actividad en el repositorio; se reactivan en la pestaña Actions.

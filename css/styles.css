@@ -320,6 +320,12 @@ dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align
 .canal .canal-favorito[aria-pressed="true"] { box-shadow: none; color: var(--ambar); }
 .canal-favorito[aria-pressed="true"] svg { fill: currentColor; }
 .sin-resultados { padding: 24px 0; color: var(--tenue); }
+.admin-canal { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 10px; border-radius: 6px; background: var(--consola); cursor: pointer; }
+.admin-canal input { flex: none; width: 18px; height: 18px; accent-color: var(--texto); }
+.admin-canal .canal-nombre { flex: 1; }
+.admin-canal small { color: var(--tenue); font-size: 12px; }
+.admin-canal:not(:has(input:checked)) { opacity: 0.5; }
+.admin-canal.caido .canal-nombre { opacity: 0.7; }
 
 @media (max-width: 640px) {
   .selector-cuerpo { flex-direction: column; }

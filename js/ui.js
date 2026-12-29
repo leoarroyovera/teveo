@@ -1,6 +1,6 @@
 // Selector de canales, vistas, avisos, pantalla completa y atajos.
 import { el, icon, iconButton, logoImage } from './dom.js';
-import { groupByCategory, slug } from './playlist.js';
+import { groupByCategory, slug, channelKey } from './playlist.js';
 import { BAR_VIEWS, MAX_CHANNELS } from './store.js';
 
 const WARN_CHANNELS = 9;
@@ -177,6 +177,98 @@ export function createViewsDialog(dialog, { views, onOpen, onEdit, onDelete, onM
       dialog.showModal();
     },
   };
+}
+
+/**
+ * Panel de curación de canales (#admin). Lista todos los canales agrupados; desmarcar uno lo añade a
+ * los excluidos. Descarga data/channels.json para commitearlo: build_data.py y el sitio lo respetan.
+ */
+export function openAdminPanel({ allChannels, excluded }) {
+  const dialog = document.getElementById('admin');
+  const list = dialog.querySelector('[data-list]');
+  const nav = dialog.querySelector('[data-nav]');
+  const search = dialog.querySelector('[data-search]');
+  const count = dialog.querySelector('[data-count]');
+  // Cada canal queda representado por su clave canónica; varios homónimos comparten una entrada.
+  const keep = new Map(); // key -> conservar (bool)
+  const byKey = new Map(); // key -> { name, keys:Set }  (solo para contar/buscar)
+  for (const channel of allChannels) {
+    const key = channelKey(channel.name);
+    if (!byKey.has(key)) {
+      byKey.set(key, channel);
+      keep.set(key, !excluded.includes(key));
+    }
+  }
+
+  function refresh() {
+    const total = keep.size;
+    const kept = [...keep.values()].filter(Boolean).length;
+    count.textContent = `${kept} de ${total} canales se conservan · ${total - kept} descartados`;
+  }
+
+  function download() {
+    const out = [...keep.entries()].filter(([, k]) => !k).map(([key]) => key).sort();
+    const blob = new Blob([`${JSON.stringify({ excluded: out }, null, 2)}\n`], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = el('a', { href: url, download: 'channels.json' });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast('Descargado channels.json. Reemplázalo en data/ y haz commit.');
+  }
+
+  function item(channel) {
+    const key = channelKey(channel.name);
+    const checkbox = el('input', {
+      type: 'checkbox', checked: keep.get(key),
+      onchange: (e) => { keep.set(key, e.target.checked); refresh(); },
+    });
+    return el('label', { class: `admin-canal${channel.down ? ' caido' : ''}`, 'data-buscar': slug(channel.name) },
+      checkbox,
+      el('span', { class: 'canal-logo' }, logoImage(channel)),
+      el('span', { class: 'canal-nombre' }, channel.name),
+      el('small', {}, `${channel.sources.length} ${channel.sources.length === 1 ? 'fuente' : 'fuentes'}`),
+      channel.down ? el('span', { class: 'canal-estado' }, 'sin señal') : null);
+  }
+
+  function renderList() {
+    // Una sola entrada por clave: homónimos (misma radio/TV distinta) se muestran una vez.
+    const seen = new Set();
+    const unique = allChannels.filter((c) => { const k = channelKey(c.name); return !seen.has(k) && seen.add(k); });
+    const groups = groupByCategory(unique);
+    const sections = groups.map((group) => el('section', {},
+      el('h3', {}, group.name),
+      el('div', { class: 'rejilla' }, ...group.channels.map(item))));
+    list.replaceChildren(...sections, el('p', { class: 'sin-resultados', hidden: true }, 'Ningún canal coincide.'));
+    nav.replaceChildren(...groups.map((group, i) => el('button', {
+      type: 'button', onclick: () => sections[i].scrollIntoView({ block: 'start' }),
+    }, el('span', {}, group.name), el('small', {}, String(group.channels.length)))));
+    refresh();
+  }
+
+  function filter() {
+    const term = slug(search.value);
+    let visible = 0;
+    list.querySelectorAll('section').forEach((section, i) => {
+      let inSection = 0;
+      for (const node of section.querySelectorAll('.admin-canal')) {
+        node.hidden = !node.dataset.buscar.includes(term);
+        if (!node.hidden) inSection += 1;
+      }
+      section.hidden = !inSection;
+      nav.children[i].hidden = !inSection;
+      visible += inSection;
+    });
+    list.querySelector('.sin-resultados').hidden = visible > 0;
+  }
+
+  search.value = '';
+  search.oninput = filter;
+  dialog.querySelector('[data-keep-all]').onclick = () => { for (const k of keep.keys()) keep.set(k, true); renderList(); };
+  dialog.querySelector('[data-download]').onclick = download;
+  renderList();
+  dialog.showModal();
 }
 
 export function setupFullscreen(button, bar, hotZone) {

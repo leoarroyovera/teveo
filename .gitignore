@@ -1,4 +1,5 @@
 data/*.json
+!data/channels.json
 __pycache__/
 _site/
 node_modules/

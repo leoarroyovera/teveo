@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseM3U, buildChannels, groupByCategory, resolveRefs, loadPlaylist, SOURCES } from '../js/playlist.js';
+import { parseM3U, buildChannels, groupByCategory, resolveRefs, loadPlaylist, SOURCES, channelKey } from '../js/playlist.js';
 import { computeLayout, computeFeatured, moveItem } from '../js/layout.js';
 import { loadState, saveState, encodeShare, decodeShare } from '../js/store.js';
 
@@ -63,6 +63,19 @@ https://a.example/tv2.m3u8
 `);
   const channels = buildChannels(list.map((e) => ({ ...e, mergeByName: true })));
   assert.deepEqual(channels.map((c) => [c.radio, c.sources.length]), [[false, 2], [true, 1]]);
+});
+
+test('canales descartados: no aparecen en la lista; el alias del nombre vale como clave', () => {
+  assert.equal(channelKey('ADA TV'), 'ada-tv');
+  assert.equal(channelKey('TVN 24 Horas'), '24-horas'); // alias
+  // Excluir "24 Horas" quita también su fuente alias "TVN 24 Horas".
+  const entries = [
+    ...parseM3U(IPTV),
+    ...parseM3U('#EXTM3U\n#EXTINF:-1,TVN 24 Horas\nhttps://mdstrm.com/live-stream/x\n').map((e) => ({ ...e, mergeByName: true })),
+  ];
+  const names = buildChannels(entries, {}, {}, ['24-horas']).map((c) => c.name);
+  assert.deepEqual(names, ['ADA TV']);
+  assert.deepEqual(buildChannels(parseM3U(IPTV), {}, {}, ['ada-tv']).map((c) => c.name), ['24 Horas']);
 });
 
 test('vistas guardadas se resuelven por id o por nombre', () => {

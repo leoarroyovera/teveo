@@ -3,6 +3,7 @@ import concurrent.futures
 import json
 import pathlib
 import re
+import unicodedata
 import urllib.parse
 import urllib.request
 
@@ -45,6 +46,55 @@ def read_playlist(urls):
 
 def stream_urls(text):
     return [line.strip() for line in text.splitlines() if re.match(r"\s*https?://", line)]
+
+
+# Alias de nombre que unen fuentes al mismo canal. Debe coincidir con NAME_ALIASES de js/playlist.js.
+NAME_ALIASES = {
+    "tvn-24-horas": "24-horas",
+    "tvn-24-horas-2": "24-horas",
+}
+
+
+def slugify(text):
+    """Equivalente a slug() de js/playlist.js."""
+    text = unicodedata.normalize("NFD", text)
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    text = re.sub(r"[^a-z0-9]+", "-", text.lower())
+    return text.strip("-")
+
+
+def channel_key(name):
+    """Clave canónica de un canal (slug del nombre con alias). Coincide con channelKey() del frontend."""
+    s = slugify(name)
+    return NAME_ALIASES.get(s, s)
+
+
+def _clean_name(title, attrs):
+    """Nombre normalizado como lo hace parseM3U() en el frontend, para mapear URL → canal."""
+    name = re.sub(r"\s*\[[^\]]*\]", "", title)
+    name = re.sub(r"\s*\(\d{3,4}[pi]\)", "", name, flags=re.IGNORECASE)
+    name = re.sub(r"\s*\(Chile\)", "", name, flags=re.IGNORECASE).strip()
+    return name or attrs.get("tvg-name", "") or "Canal sin nombre"
+
+
+def url_channel_keys(text):
+    """Mapa {url: clave de canal} de una lista M3U, para saber a qué canal pertenece cada stream."""
+    keys = {}
+    pending = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("#EXTINF"):
+            attrs = {k.lower(): v for k, v in re.findall(r'([\w-]+)="([^"]*)"', line)}
+            bare = re.sub(r'"[^"]*"', lambda q: "_" * len(q.group()), line)
+            comma = bare.find(",")
+            title = line[comma + 1:].strip() if comma >= 0 else attrs.get("tvg-name", "")
+            pending = (attrs, title)
+        elif line and not line.startswith("#"):
+            if pending and re.match(r"https?://", line, re.IGNORECASE):
+                attrs, title = pending
+                keys[line] = channel_key(_clean_name(title, attrs))
+            pending = None
+    return keys
 
 
 def official_urls(text):
@@ -113,6 +163,17 @@ def build_meta(ids):
     return meta
 
 
+def load_config():
+    """Lee data/channels.json (lista de canales descartados). Vacío si no existe."""
+    path = OUT / "channels.json"
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        return {}
+
+
 def main():
     main_list = read_playlist(PLAYLISTS)
     extra_list = read_playlist([EXTRA])
@@ -122,15 +183,23 @@ def main():
     radiostv_list = read_playlist([RADIOSTV])
 
     meta = build_meta(channel_ids(main_list))
-    gist_urls = official_urls(read_playlist([GIST]))
-    asiellb_urls = official_urls(read_playlist([ASIELLB]))
-    iptv108_urls = stream_urls(read_playlist([IPTV_108]))
-    m3ucl_urls = stream_urls(read_playlist([M3UCL]))
-    tdcdigital_urls = stream_urls(read_playlist([TDCDIGITAL]))
-    news_urls = stream_urls(read_playlist([IPTV_NEWS]))
-    spa_urls = stream_urls(read_playlist([IPTV_SPA]))
-    hacks_urls = stream_urls(read_playlist([HACKS_NEWS]))
-    urls = sorted(set(stream_urls(main_list) + stream_urls(radiostv_list) + gist_urls + asiellb_urls + iptv108_urls + m3ucl_urls + tdcdigital_urls + news_urls + spa_urls + hacks_urls))
+    gist_text = read_playlist([GIST])
+    asiellb_text = read_playlist([ASIELLB])
+    texts = [main_list, radiostv_list, gist_text, asiellb_text,
+             read_playlist([IPTV_108]), read_playlist([M3UCL]), read_playlist([TDCDIGITAL]),
+             read_playlist([IPTV_NEWS]), read_playlist([IPTV_SPA]), read_playlist([HACKS_NEWS])]
+    # Qué canal es cada URL (nombre normalizado como el frontend), para respetar los canales descartados.
+    keys = {}
+    for text in texts:
+        keys.update(url_channel_keys(text))
+
+    urls = set(stream_urls(main_list) + stream_urls(radiostv_list) + official_urls(gist_text) + official_urls(asiellb_text))
+    for text in texts[4:]:
+        urls.update(stream_urls(text))
+
+    # data/channels.json (lo genera el panel #admin): no se chequean las señales de canales descartados.
+    excluded = set(load_config().get("excluded") or [])
+    urls = sorted(u for u in urls if keys.get(u) not in excluded)
     with concurrent.futures.ThreadPoolExecutor(max_workers=24) as pool:
         status = dict(zip(urls, pool.map(check, urls)))
 

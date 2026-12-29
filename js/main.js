@@ -5,7 +5,7 @@ import { computeLayout, computeFeatured, moveItem } from './layout.js';
 import { loadState, saveState, encodeShare, decodeShare, BAR_VIEWS, MAX_CHANNELS } from './store.js';
 import { Tile } from './player.js';
 import { setupDrag } from './drag.js';
-import { toast, createPicker, createViewsDialog, setupFullscreen, setupShortcuts } from './ui.js';
+import { toast, createPicker, createViewsDialog, setupFullscreen, setupShortcuts, openAdminPanel } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('mosaico');
@@ -275,8 +275,11 @@ async function start() {
   let result;
   let meta;
   let status;
+  let config;
   try {
-    [result, meta, status] = await Promise.all([loadPlaylist(), optionalJson('data/meta.json'), optionalJson('data/status.json')]);
+    [result, meta, status, config] = await Promise.all([
+      loadPlaylist(), optionalJson('data/meta.json'), optionalJson('data/status.json'), optionalJson('data/channels.json'),
+    ]);
   } catch (error) {
     console.error(error);
     notice.replaceChildren(
@@ -286,9 +289,16 @@ async function start() {
     );
     return;
   }
-  channels = buildChannels(result.entries, meta.channels, status.urls);
+  const excluded = Array.isArray(config.excluded) ? config.excluded : [];
+  channels = buildChannels(result.entries, meta.channels, status.urls, excluded);
   ready = true;
   for (const button of document.querySelectorAll('#barra button')) button.disabled = false;
+
+  // Panel de curación (#admin): muestra todos los canales, incluidos los ya descartados.
+  if (location.hash === '#admin') {
+    openAdminPanel({ allChannels: buildChannels(result.entries, meta.channels, status.urls), excluded });
+    return;
+  }
 
   if (!openSharedLink()) {
     if (state.current) setScreen(resolveRefs(state.current, channels), { save: false });

@@ -70,6 +70,26 @@
     </form>
   </dialog>
 
+  <dialog id="admin" class="selector" aria-labelledby="admin-titulo">
+    <form method="dialog">
+      <header>
+        <h2 id="admin-titulo">Curar canales</h2>
+        <p>Desmarca los canales que no quieras. Descarga <code>channels.json</code> y reemplázalo en <code>data/</code>.</p>
+        <input type="search" data-search placeholder="Buscar canal" aria-label="Buscar canal" autocomplete="off">
+      </header>
+      <div class="selector-cuerpo">
+        <nav data-nav aria-label="Categorías"></nav>
+        <div class="selector-lista" data-list></div>
+      </div>
+      <footer>
+        <span data-count></span>
+        <button type="button" data-keep-all>Conservar todos</button>
+        <button type="button" data-download class="primario">Descargar channels.json</button>
+        <button class="primario">Cerrar</button>
+      </footer>
+    </form>
+  </dialog>
+
   <dialog id="compartir" class="compartir" aria-labelledby="compartir-titulo">
     <form method="dialog">
       <header><h2 id="compartir-titulo">Copia este link</h2></header>
